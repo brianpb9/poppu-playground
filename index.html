@@ -105,6 +105,7 @@ canvas.height = H;
 // ─── Assets ───
 const assets = {};
 const assetList = [
+  { key: 'bg',     src: 'assets/playground-scene.webp' },
   { key: 'poppu',  src: 'assets/poppu-rgba.png' },
   { key: 'star',   src: 'assets/star-rgba.png' },
   { key: 'tramp',  src: 'assets/trampoline-rgba.png' },
@@ -150,12 +151,6 @@ let star = { x: 400, y: GROUND_Y - 120, w: 40, h: 40, collected: false, sparkTim
 let trampoline = { x: 550, y: GROUND_Y - 80, w: 100, h: 55, bouncePower: -16 };
 // Door
 let door = { x: 800, y: GROUND_Y - 130, w: 70, h: 100 };
-
-// Clouds
-const clouds = [];
-for (let i = 0; i < 6; i++) {
-  clouds.push({ x: Math.random() * W, y: 30 + Math.random() * 100, w: 80 + Math.random() * 120, speed: 0.2 + Math.random() * 0.5 });
-}
 
 // Particles
 const particles = [];
@@ -251,9 +246,6 @@ function update() {
     spawnParticles(door.x + door.w/2, door.y + door.h/2, '#FFD700', 40);
   }
 
-  // Update clouds
-  clouds.forEach(c => { c.x += c.speed; if (c.x > W + 200) c.x = -200; });
-
   // Update particles
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -267,61 +259,18 @@ function update() {
 
 // ─── Draw ───
 function drawBackground() {
-  // Sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  sky.addColorStop(0, '#87CEEB');
-  sky.addColorStop(0.6, '#B0E0FF');
-  sky.addColorStop(1, '#D4F0FF');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, GROUND_Y);
-
-  // Clouds
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  clouds.forEach(c => {
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.w * 0.3, 0, Math.PI * 2);
-    ctx.arc(c.x + c.w * 0.25, c.y - 15, c.w * 0.25, 0, Math.PI * 2);
-    ctx.arc(c.x + c.w * 0.5, c.y, c.w * 0.28, 0, Math.PI * 2);
-    ctx.arc(c.x + c.w * 0.3, c.y + 10, c.w * 0.2, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  // Sun
-  ctx.fillStyle = '#FFF9C4';
-  ctx.beginPath();
-  ctx.arc(850, 80, 45, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,249,196,0.3)';
-  ctx.beginPath();
-  ctx.arc(850, 80, 65, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Grass
-  const grass = ctx.createLinearGradient(0, GROUND_Y, 0, H);
-  grass.addColorStop(0, '#4CAF50');
-  grass.addColorStop(0.3, '#66BB6A');
-  grass.addColorStop(1, '#388E3C');
-  ctx.fillStyle = grass;
-  ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-
-  // Grass blades
-  ctx.strokeStyle = '#43A047';
-  ctx.lineWidth = 2;
-  for (let x = 0; x < W; x += 12) {
-    const h = 8 + Math.sin(x * 0.3) * 4;
-    ctx.beginPath();
-    ctx.moveTo(x, GROUND_Y);
-    ctx.quadraticCurveTo(x + 4, GROUND_Y - h, x + 6, GROUND_Y - h + 2);
-    ctx.stroke();
+  if (assets.bg && assets.bg.complete) {
+    ctx.drawImage(assets.bg, 0, 0, W, H);
+  } else {
+    // Fallback: simple sky + grass gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#87CEEB');
+    sky.addColorStop(0.7, '#B0E0FF');
+    sky.addColorStop(0.72, '#4CAF50');
+    sky.addColorStop(1, '#388E3C');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
   }
-
-  // Ground line
-  ctx.strokeStyle = '#388E3C';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, GROUND_Y);
-  ctx.lineTo(W, GROUND_Y);
-  ctx.stroke();
 }
 
 function drawGameObject(img, x, y, w, h, flipX) {
