@@ -3,89 +3,124 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Poppu World — Interactive Playground</title>
+<title>Poppu World — Interactive Playground v5</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{
-  background:#1a1a2e;
+  background: linear-gradient(135deg, #fce4ec 0%, #e8f5e9 30%, #e3f2fd 70%, #fce4ec 100%);
   display:flex;justify-content:center;align-items:center;
   height:100vh;height:100dvh;
-  font-family:'Segoe UI',system-ui,sans-serif;
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
   overflow:hidden;
   touch-action:none;
   -webkit-user-select:none;user-select:none;
 }
 #wrapper{
   position:relative;
-  border-radius:20px;
+  border-radius:24px;
   overflow:hidden;
-  box-shadow:0 0 80px rgba(255,200,100,0.25);
+  box-shadow:0 8px 60px rgba(255,150,200,0.2), 0 2px 20px rgba(100,180,255,0.15);
 }
-canvas{display:block;max-width:100vw;max-height:100dvh}
+canvas{display:block;max-width:100vw;max-height:100dvh;border-radius:24px}
 #hud{
-  position:absolute;top:14px;left:20px;color:#fff;
-  font-size:20px;font-weight:700;
-  text-shadow:0 2px 6px rgba(0,0,0,0.5);
-  pointer-events:none;display:flex;align-items:center;gap:10px;
-  z-index:5;
+  position:absolute;top:16px;left:20px;
+  display:flex;align-items:center;gap:12px;
+  pointer-events:none;z-index:5;
 }
-#hud .lvl{font-size:15px;opacity:0.85}
-#hud .stars{display:flex;align-items:center;gap:4px}
+.hud-pill{
+  background:rgba(255,255,255,0.85);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  border-radius:20px;
+  padding:6px 16px;
+  font-size:16px;font-weight:700;
+  color:#5D4037;
+  box-shadow:0 2px 12px rgba(0,0,0,0.08);
+  display:flex;align-items:center;gap:6px;
+}
+.hud-pill .icon{font-size:18px}
 #start-screen{
   position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(0,0,0,0.35),rgba(0,0,0,0.55));
+  background: radial-gradient(ellipse at 50% 70%, rgba(255,255,255,0.15) 0%, rgba(0,0,0,0.45) 100%);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   color:#fff;cursor:pointer;z-index:10;
-  transition:opacity 0.6s;
+  transition:opacity 0.8s;
 }
 #start-screen.hidden{opacity:0;pointer-events:none}
-#start-screen h1{font-size:44px;text-shadow:0 4px 20px rgba(0,0,0,0.5);margin-bottom:6px}
-#start-screen .sub{font-size:18px;opacity:0.9;margin-bottom:4px}
-#start-screen .hint{margin-top:28px;font-size:15px;opacity:0.65;animation:pulse 2s infinite}
-@keyframes pulse{0%,100%{opacity:0.5}50%{opacity:0.9}}
+#start-screen h1{
+  font-size:48px;font-weight:800;
+  text-shadow:0 4px 30px rgba(255,180,100,0.6), 0 2px 8px rgba(0,0,0,0.3);
+  margin-bottom:8px;letter-spacing:-0.5px;
+}
+#start-screen .stars-deco{font-size:28px;margin-bottom:12px;animation:starsFloat 3s ease-in-out infinite}
+@keyframes starsFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+#start-screen .sub{
+  font-size:18px;opacity:0.92;margin-bottom:6px;
+  text-shadow:0 1px 4px rgba(0,0,0,0.3);
+}
+#start-screen .hint{
+  margin-top:32px;font-size:16px;opacity:0.75;
+  animation:pulse 2.5s ease-in-out infinite;
+  text-shadow:0 1px 6px rgba(0,0,0,0.4);
+}
+@keyframes pulse{0%,100%{opacity:0.45;transform:scale(1)}50%{opacity:0.95;transform:scale(1.06)}}
 #overlay{
   position:absolute;inset:0;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   color:#fff;z-index:8;pointer-events:none;
-  opacity:0;transition:opacity 0.5s;
+  opacity:0;transition:opacity 0.6s;
 }
 #overlay.show{opacity:1;pointer-events:auto}
-#overlay .title{font-size:38px;font-weight:700;text-shadow:0 3px 16px rgba(0,0,0,0.5);margin-bottom:8px}
-#overlay .detail{font-size:18px;opacity:0.9;margin-bottom:20px;text-align:center}
+#overlay .title{
+  font-size:42px;font-weight:800;
+  text-shadow:0 3px 20px rgba(0,0,0,0.4);
+  margin-bottom:10px;text-align:center;
+}
+#overlay .detail{
+  font-size:18px;opacity:0.92;margin-bottom:24px;
+  text-align:center;max-width:400px;
+  text-shadow:0 1px 4px rgba(0,0,0,0.3);
+}
 #overlay .btn{
-  background:linear-gradient(135deg,#FFD700,#FFA000);
-  color:#3E2723;border:none;padding:14px 36px;
+  background:linear-gradient(135deg,#FFD54F,#FF8F00);
+  color:#3E2723;border:none;padding:16px 42px;
   font-size:20px;font-weight:700;border-radius:50px;
   cursor:pointer;pointer-events:auto;
-  box-shadow:0 4px 20px rgba(255,200,0,0.4);
-  transition:transform 0.15s;
+  box-shadow:0 6px 24px rgba(255,160,0,0.35);
+  transition:transform 0.15s,box-shadow 0.15s;
 }
-#overlay .btn:active{transform:scale(0.95)}
+#overlay .btn:active{transform:scale(0.94);box-shadow:0 2px 10px rgba(255,160,0,0.25)}
+#overlay .btn:hover{box-shadow:0 8px 30px rgba(255,160,0,0.5)}
 #mobile-controls{
-  position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
-  display:flex;gap:16px;z-index:6;pointer-events:none;
+  position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+  display:flex;gap:20px;z-index:6;pointer-events:none;
 }
 .mbtn{
-  width:56px;height:56px;border-radius:50%;
-  background:rgba(255,255,255,0.2);border:2px solid rgba(255,255,255,0.3);
-  color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;
+  width:62px;height:62px;border-radius:50%;
+  background:rgba(255,255,255,0.25);border:2px solid rgba(255,255,255,0.4);
+  color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;
   pointer-events:auto;cursor:pointer;
   -webkit-tap-highlight-color:transparent;
   touch-action:manipulation;
+  box-shadow:0 4px 16px rgba(0,0,0,0.1);
+  transition:background 0.1s,transform 0.1s;
 }
-.mbtn:active{background:rgba(255,255,255,0.4)}
+.mbtn:active{background:rgba(255,255,255,0.5);transform:scale(0.9)}
 .jump-btn{
-  position:absolute;bottom:20px;right:20px;
-  width:68px;height:68px;border-radius:50%;
-  background:rgba(255,200,100,0.35);border:2px solid rgba(255,200,100,0.5);
-  color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;
+  position:absolute;bottom:24px;right:24px;
+  width:74px;height:74px;border-radius:50%;
+  background:rgba(255,200,100,0.4);border:2px solid rgba(255,220,150,0.6);
+  color:#fff;font-size:32px;display:flex;align-items:center;justify-content:center;
   z-index:6;pointer-events:auto;cursor:pointer;
+  box-shadow:0 4px 20px rgba(255,180,100,0.3);
+  transition:background 0.1s,transform 0.1s;
 }
-.jump-btn:active{background:rgba(255,200,100,0.6)}
+.jump-btn:active{background:rgba(255,200,100,0.7);transform:scale(0.88)}
 #instructions{
-  position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
-  color:rgba(255,255,255,0.65);font-size:12px;
+  position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+  color:rgba(255,255,255,0.6);font-size:11px;
   pointer-events:none;text-align:center;z-index:3;
+  text-shadow:0 1px 3px rgba(0,0,0,0.3);
 }
 </style>
 </head>
@@ -93,14 +128,15 @@ canvas{display:block;max-width:100vw;max-height:100dvh}
 <div id="wrapper">
   <canvas id="game"></canvas>
   <div id="start-screen">
+    <div class="stars-deco">✨⭐✨</div>
     <h1>🌟 Poppu's Playground 🌟</h1>
-    <p class="sub">3 magical worlds to explore!</p>
-    <p class="sub">Collect stars · Bounce · Find the exit</p>
-    <span class="hint">Click or tap to start ✨</span>
+    <p class="sub">🌈 3 magical worlds to explore!</p>
+    <p class="sub">⭐ Collect stars · 🦘 Bounce · 🚪 Find the exit</p>
+    <span class="hint">✨ Tap or press any key to start ✨</span>
   </div>
   <div id="hud">
-    <span class="stars">⭐ <span id="score">0</span></span>
-    <span class="lvl">🌍 Level <span id="lvl">1</span>/3</span>
+    <span class="hud-pill"><span class="icon">⭐</span> <span id="score">0</span></span>
+    <span class="hud-pill"><span class="icon">🌍</span> <span id="lvl">1</span>/3</span>
   </div>
   <div id="overlay"><div class="title"></div><div class="detail"></div><button class="btn"></button></div>
   <div id="mobile-controls">
@@ -108,21 +144,20 @@ canvas{display:block;max-width:100vw;max-height:100dvh}
     <button class="mbtn" id="btn-right">▶</button>
   </div>
   <button class="jump-btn" id="btn-jump">⬆</button>
-  <div id="instructions">Arrow keys / WASD to move · Space to jump · Collect all ⭐ to open 🚪</div>
+  <div id="instructions">🕹️ Arrow keys / WASD to move · Space to jump · Collect all ⭐ to open 🚪</div>
 </div>
 
 <script>
-// ═══════════════════════════════════════
-//  POPPU WORLD — INTERACTIVE PLAYGROUND
-//  Multi-Level Demo · 3 Levels · 15 Stars
-// ═══════════════════════════════════════
+// ═══════════════════════════════════════════════
+//  POPPU WORLD — INTERACTIVE PLAYGROUND v5
+//  Preschool Polish Edition · Brian's 8.5+ Bar
+// ═══════════════════════════════════════════════
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const W = 960, H = 540;
 canvas.width = W; canvas.height = H;
 
-// ─── Responsive Scaling ───
 function resize() {
   const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
   canvas.style.width = (W * scale) + 'px';
@@ -155,11 +190,10 @@ let audioCtx = null;
 function initAudio() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    // Resume if suspended (iOS/Safari)
     if (audioCtx.state === 'suspended') audioCtx.resume();
   }
 }
-function playNote(freq, dur, type='sine', vol=0.12, delay=0) {
+function playNote(freq, dur, type='sine', vol=0.1, delay=0) {
   if (!audioCtx) return;
   const t = audioCtx.currentTime + delay;
   const osc = audioCtx.createOscillator();
@@ -170,51 +204,56 @@ function playNote(freq, dur, type='sine', vol=0.12, delay=0) {
   osc.connect(gain); gain.connect(audioCtx.destination);
   osc.start(t); osc.stop(t + dur);
 }
-function sfxCollect() { playNote(880,0.08); setTimeout(()=>playNote(1100,0.12),80); }
-function sfxBounce()  { playNote(220,0.15,'triangle',0.1); playNote(330,0.1,'triangle',0.08); }
-function sfxDoorOpen() { 
-  [523,659,784,1047].forEach((f,i)=>playNote(f,0.18,'triangle',0.1,i*0.12));
-}
-function sfxVictory() {
-  [523,659,784,1047,784,1047,1319].forEach((f,i)=>playNote(f,0.25,'triangle',0.12,i*0.15));
-}
-function sfxLevelUp() {
-  [392,523,659,784].forEach((f,i)=>playNote(f,0.2,'sine',0.1,i*0.1));
-}
+function sfxCollect() { playNote(1047,0.06,'sine',0.08); setTimeout(()=>playNote(1319,0.1,'sine',0.07),60); setTimeout(()=>playNote(1568,0.14,'sine',0.06),120); }
+function sfxBounce()  { playNote(196,0.12,'triangle',0.07); playNote(294,0.1,'triangle',0.06); }
+function sfxDoorOpen() { [523,659,784,1047].forEach((f,i)=>playNote(f,0.2,'sine',0.08,i*0.1)); }
+function sfxVictory() { [523,659,784,1047,784,1047,1319].forEach((f,i)=>playNote(f,0.28,'sine',0.1,i*0.13)); }
+function sfxLevelUp() { [440,554,659,880].forEach((f,i)=>playNote(f,0.18,'sine',0.08,i*0.09)); }
+function sfxAmbient() { playNote(880,0.5,'sine',0.03); setTimeout(()=>playNote(1100,0.4,'sine',0.025),500); }
 
 // ─── Game State ───
 const GROUND_Y = 440;
-const GRAVITY = 0.7;
+const GRAVITY = 0.65;
 const SPEED = 5.5;
-const JUMP = -13.5;
-const BOUNCE = -18;
+const JUMP = -13;
+const BOUNCE = -17.5;
 
-let state = 'start'; // start | playing | levelDone | victory
+let state = 'start'; // start | playing | levelDone | victory | transitioning
 let currentLevel = 0;
 let totalScore = 0;
 let levelScore = 0;
+let gameTime = 0;
+let screenFlash = 0;
+let screenShakeX = 0, screenShakeY = 0;
+let transitionAlpha = 0;
+let transitionTarget = null;
+let cameraX = 0;
+let ambientTimer = 0;
+let blinkTimer = 0;
+let poppuHappyTimer = 0;
+let confettiBurst = 0;
 
-// ─── Level Definitions ───
-// Each level: { name, bg, stars[], trampolines[], door, requiredStars }
 const levels = [
   {
-    name: 'Sunny Meadow',
+    name: '🌸 Sunny Meadow',
     bg: 'bg1',
     requiredStars: 3,
+    ambient: 'butterfly',
+    ambientColor: ['#FF69B4','#FFB6C1','#FFC0CB','#FF1493','#DB7093'],
     stars: [
       {x:200, y:GROUND_Y-160, w:40, h:40, collected:false},
       {x:500, y:GROUND_Y-140, w:40, h:40, collected:false},
       {x:750, y:GROUND_Y-180, w:40, h:40, collected:false},
     ],
-    trampolines: [
-      {x:380, y:GROUND_Y-80, w:110, h:55},
-    ],
+    trampolines: [{x:380, y:GROUND_Y-80, w:110, h:55}],
     door: {x:840, y:GROUND_Y-135, w:70, h:100},
   },
   {
-    name: 'Cloudy Dreamland',
+    name: '☁️ Cloudy Dreamland',
     bg: 'bg2',
     requiredStars: 5,
+    ambient: 'sparkle',
+    ambientColor: ['#E0F7FA','#B2EBF2','#FFFFFF','#80DEEA','#B3E5FC'],
     stars: [
       {x:120, y:GROUND_Y-150, w:40, h:40, collected:false},
       {x:300, y:GROUND_Y-120, w:40, h:40, collected:false},
@@ -222,18 +261,17 @@ const levels = [
       {x:650, y:GROUND_Y-140, w:40, h:40, collected:false},
       {x:800, y:GROUND_Y-220, w:40, h:40, collected:false},
     ],
-    trampolines: [
-      {x:250, y:GROUND_Y-80, w:110, h:55},
-      {x:570, y:GROUND_Y-80, w:110, h:55},
-    ],
+    trampolines: [{x:250, y:GROUND_Y-80, w:110, h:55},{x:570, y:GROUND_Y-80, w:110, h:55}],
     door: {x:870, y:GROUND_Y-135, w:70, h:100},
   },
   {
-    name: 'Golden Sunset Valley',
+    name: '🌅 Golden Sunset Valley',
     bg: 'bg3',
     requiredStars: 7,
+    ambient: 'leaf',
+    ambientColor: ['#FF8C69','#FFD700','#FFA500','#FF6347','#FFB347'],
     stars: [
-      {x:80,  y:GROUND_Y-140, w:40, h:40, collected:false},
+      {x:80, y:GROUND_Y-140, w:40, h:40, collected:false},
       {x:220, y:GROUND_Y-220, w:40, h:40, collected:false},
       {x:360, y:GROUND_Y-130, w:40, h:40, collected:false},
       {x:500, y:GROUND_Y-250, w:40, h:40, collected:false},
@@ -241,17 +279,13 @@ const levels = [
       {x:760, y:GROUND_Y-200, w:40, h:40, collected:false},
       {x:880, y:GROUND_Y-130, w:40, h:40, collected:false},
     ],
-    trampolines: [
-      {x:160, y:GROUND_Y-80, w:110, h:55},
-      {x:440, y:GROUND_Y-80, w:110, h:55},
-      {x:700, y:GROUND_Y-80, w:110, h:55},
-    ],
+    trampolines: [{x:160, y:GROUND_Y-80, w:110, h:55},{x:440, y:GROUND_Y-80, w:110, h:55},{x:700, y:GROUND_Y-80, w:110, h:55}],
     door: {x:890, y:GROUND_Y-135, w:70, h:100},
   },
 ];
 
 let level = levels[0];
-let poppu, particles, doorGlow;
+let poppu, particles, ambientParticles, doorGlow, trampolineSquash;
 
 function resetLevel() {
   level = levels[currentLevel];
@@ -260,23 +294,165 @@ function resetLevel() {
   poppu = {
     x: 60, y: GROUND_Y - 85, w: 75, h: 85,
     vx: 0, vy: 0, onGround: true, facing: 1,
-    animTimer: 0, squash: 0,
+    animTimer: 0, squash: 0, stretch: 0,
+    breathPhase: Math.random() * Math.PI * 2,
   };
   particles = [];
+  ambientParticles = [];
   doorGlow = 0;
+  trampolineSquash = {};
+  level.trampolines.forEach((t,i) => trampolineSquash[i] = 0);
+  screenFlash = 0;
+  screenShakeX = 0; screenShakeY = 0;
+  transitionAlpha = 0;
+  transitionTarget = null;
+  blinkTimer = 3 + Math.random() * 3;
+  poppuHappyTimer = 0;
+  confettiBurst = 0;
+  cameraX = 0;
   document.getElementById('score').textContent = totalScore;
   document.getElementById('lvl').textContent = currentLevel + 1;
 }
 
+// ─── Ambient Particles ───
+function spawnAmbient() {
+  const colors = level.ambientColor;
+  if (level.ambient === 'butterfly') {
+    ambientParticles.push({
+      x: Math.random() * W, y: 60 + Math.random() * 300,
+      vx: -0.3 - Math.random() * 0.7, vy: -0.15 + Math.random() * 0.3,
+      life: 1, size: 8 + Math.random() * 12,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      wingPhase: Math.random() * Math.PI * 2,
+      wingSpeed: 0.04 + Math.random() * 0.06,
+    });
+  } else if (level.ambient === 'sparkle') {
+    ambientParticles.push({
+      x: Math.random() * W, y: H + 20,
+      vx: -0.2 + Math.random() * 0.4, vy: -0.5 - Math.random() * 0.8,
+      life: 1, size: 2 + Math.random() * 4,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      twinkle: Math.random() * Math.PI * 2,
+    });
+  } else if (level.ambient === 'leaf') {
+    ambientParticles.push({
+      x: Math.random() * W, y: -20,
+      vx: -0.3 + Math.random() * 0.6, vy: 0.3 + Math.random() * 0.5,
+      life: 1, size: 4 + Math.random() * 8,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: -0.02 + Math.random() * 0.04,
+    });
+  }
+}
+
+function updateAmbient() {
+  ambientTimer++;
+  if (ambientTimer % 40 === 0 && ambientParticles.length < 15) spawnAmbient();
+
+  for (let i = ambientParticles.length - 1; i >= 0; i--) {
+    const a = ambientParticles[i];
+    if (level.ambient === 'butterfly') {
+      a.x += a.vx + Math.sin(gameTime * a.wingSpeed + a.wingPhase) * 0.8;
+      a.y += a.vy + Math.cos(gameTime * a.wingSpeed * 1.3 + a.wingPhase) * 0.5;
+      if (a.x < -40 || a.x > W+40) a.x = a.x < -40 ? W+40 : -40;
+    } else if (level.ambient === 'sparkle') {
+      a.y += a.vy;
+      a.x += a.vx + Math.sin(gameTime * 0.03 + a.twinkle) * 0.2;
+      a.life -= 0.003;
+      if (a.y < -20 || a.life <= 0) ambientParticles.splice(i,1);
+    } else if (level.ambient === 'leaf') {
+      a.y += a.vy;
+      a.x += a.vx + Math.sin(gameTime * 0.02) * 0.3;
+      a.rotation += a.rotSpeed;
+      if (a.y > H+40 || a.x < -40 || a.x > W+40) ambientParticles.splice(i,1);
+    }
+  }
+}
+
+function drawAmbient(camX) {
+  ambientParticles.forEach(a => {
+    ctx.save();
+    ctx.globalAlpha = a.life * 0.7;
+    if (level.ambient === 'butterfly') {
+      const wingFlap = Math.sin(gameTime * a.wingSpeed * 2 + a.wingPhase);
+      const wx = a.x - camX * 0.15;
+      ctx.translate(wx, a.y);
+      ctx.fillStyle = a.color;
+      // Left wing
+      ctx.beginPath();
+      ctx.ellipse(-a.size*0.5, 0, a.size*0.7, a.size*0.4*(0.6+wingFlap*0.4), -0.5, 0, Math.PI*2);
+      ctx.fill();
+      // Right wing
+      ctx.beginPath();
+      ctx.ellipse(a.size*0.5, 0, a.size*0.7, a.size*0.4*(0.6+wingFlap*0.4), 0.5, 0, Math.PI*2);
+      ctx.fill();
+      // Body
+      ctx.fillStyle = '#5D4037';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, a.size*0.2, a.size*0.5, 0, 0, Math.PI*2);
+      ctx.fill();
+    } else if (level.ambient === 'sparkle') {
+      ctx.fillStyle = a.color;
+      ctx.shadowColor = a.color;
+      ctx.shadowBlur = 6;
+      const sx = a.x - camX * 0.2;
+      ctx.beginPath();
+      // 4-pointed star
+      const sz = a.size * (0.5 + Math.sin(gameTime*0.15+a.twinkle)*0.5);
+      ctx.moveTo(sx, a.y-sz);
+      ctx.lineTo(sx+sz*0.3, a.y-sz*0.3);
+      ctx.lineTo(sx+sz, a.y);
+      ctx.lineTo(sx+sz*0.3, a.y+sz*0.3);
+      ctx.lineTo(sx, a.y+sz);
+      ctx.lineTo(sx-sz*0.3, a.y+sz*0.3);
+      ctx.lineTo(sx-sz, a.y);
+      ctx.lineTo(sx-sz*0.3, a.y-sz*0.3);
+      ctx.closePath();
+      ctx.fill();
+    } else if (level.ambient === 'leaf') {
+      const lx = a.x - camX * 0.25;
+      ctx.translate(lx, a.y);
+      ctx.rotate(a.rotation);
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, a.size*0.6, a.size*0.3, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(-a.size*0.1, 0, a.size*0.15, a.size*0.6, 0.3, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
 // ─── Particles ───
-function spawn(x, y, color, count, spread) {
+function spawn(x, y, color, count, spread, type='circle') {
   for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1 + Math.random() * spread;
     particles.push({
       x, y,
-      vx: (Math.random()-0.5)*spread,
-      vy: (Math.random()-0.7)*(spread*0.8),
-      life: 1, decay: 0.015+Math.random()*0.035,
-      color, size: 3+Math.random()*6,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - Math.random() * 4,
+      life: 1, decay: 0.012 + Math.random() * 0.03,
+      color, size: 3 + Math.random() * 7,
+      type,
+    });
+  }
+}
+
+function spawnConfetti(x, y, count) {
+  const colors = ['#FF6B6B','#FFD93D','#6BCB77','#4D96FF','#FF6FB7','#C084FC','#FF8C69'];
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: x + (Math.random()-0.5)*300, y: y - Math.random()*300,
+      vx: (Math.random()-0.5)*8, vy: -6 - Math.random()*10,
+      life: 1, decay: 0.006 + Math.random()*0.01,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      size: 4 + Math.random()*10, type: 'confetti',
+      rotation: Math.random()*Math.PI*2, rotSpeed: -0.1+Math.random()*0.2,
     });
   }
 }
@@ -292,37 +468,33 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key] = false; });
 
-// Mobile controls
-const btnLeft = document.getElementById('btn-left');
-const btnRight = document.getElementById('btn-right');
-const btnJump = document.getElementById('btn-jump');
 let touchLeft = false, touchRight = false;
-
-btnLeft.addEventListener('pointerdown', e => { e.preventDefault(); touchLeft = true; initAudio(); if(state==='start'){state='playing';resetLevel();hideOverlay();} if(state==='levelDone')nextLevel(); if(state==='victory')restartGame(); });
-btnLeft.addEventListener('pointerup', e => { e.preventDefault(); touchLeft = false; });
-btnLeft.addEventListener('pointerleave', () => { touchLeft = false; });
-btnRight.addEventListener('pointerdown', e => { e.preventDefault(); touchRight = true; initAudio(); if(state==='start'){state='playing';resetLevel();hideOverlay();} if(state==='levelDone')nextLevel(); if(state==='victory')restartGame(); });
-btnRight.addEventListener('pointerup', e => { e.preventDefault(); touchRight = false; });
-btnRight.addEventListener('pointerleave', () => { touchRight = false; });
-btnJump.addEventListener('pointerdown', e => {
-  e.preventDefault();
+function startGame() {
   initAudio();
   if (state === 'start') { state = 'playing'; resetLevel(); hideOverlay(); }
   if (state === 'levelDone') nextLevel();
   if (state === 'victory') restartGame();
+}
+
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnJump = document.getElementById('btn-jump');
+btnLeft.addEventListener('pointerdown', e => { e.preventDefault(); touchLeft = true; startGame(); });
+btnLeft.addEventListener('pointerup', e => { e.preventDefault(); touchLeft = false; });
+btnLeft.addEventListener('pointerleave', () => { touchLeft = false; });
+btnRight.addEventListener('pointerdown', e => { e.preventDefault(); touchRight = true; startGame(); });
+btnRight.addEventListener('pointerup', e => { e.preventDefault(); touchRight = false; });
+btnRight.addEventListener('pointerleave', () => { touchRight = false; });
+btnJump.addEventListener('pointerdown', e => {
+  e.preventDefault(); startGame();
   if (state === 'playing' && poppu.onGround) {
-    poppu.vy = JUMP;
-    poppu.onGround = false;
-    poppu.squash = -8;
+    poppu.vy = JUMP; poppu.onGround = false; poppu.squash = -9;
+    poppu.animTimer = 0;
   }
 });
 
-// Start screen click
 document.getElementById('start-screen').addEventListener('click', () => {
-  initAudio();
-  state = 'playing';
-  resetLevel();
-  hideOverlay();
+  initAudio(); state = 'playing'; resetLevel(); hideOverlay();
 });
 
 function hideOverlay() {
@@ -337,8 +509,26 @@ function rectOverlap(a, b) {
 
 // ─── Update ───
 function update() {
-  if (state !== 'playing') return;
+  if (state !== 'playing' && state !== 'transitioning') return;
+  gameTime++;
+
+  if (state === 'transitioning') {
+    transitionAlpha += 0.04;
+    if (transitionAlpha >= 1) {
+      if (transitionTarget === 'next') { currentLevel++; }
+      else if (transitionTarget === 'restart') { currentLevel = 0; totalScore = 0; }
+      state = 'playing'; resetLevel(); hideOverlay();
+      transitionAlpha = 0; transitionTarget = null;
+    }
+    return;
+  }
+
   poppu.animTimer += 0.06;
+  poppu.breathPhase += 0.04;
+
+  // Blink timer
+  blinkTimer -= 0.016;
+  if (blinkTimer <= 0) blinkTimer = 3 + Math.random() * 5;
 
   // Movement
   const moving = keys['ArrowLeft'] || keys['a'] || touchLeft;
@@ -349,104 +539,125 @@ function update() {
   else if (movingR && !moving) { poppu.vx = SPEED; poppu.facing = 1; }
   else poppu.vx *= 0.82;
 
-  // Jump
+  // Jump with anticipation squash
   if (jumpKey && poppu.onGround) {
-    poppu.vy = JUMP;
-    poppu.onGround = false;
-    poppu.squash = -8;
+    poppu.vy = JUMP; poppu.onGround = false;
+    poppu.squash = -9; poppu.stretch = 4;
+    poppu.animTimer = 0;
   }
 
-  // Physics
   poppu.vy += GRAVITY;
   poppu.x += poppu.vx;
   poppu.y += poppu.vy;
 
   // Ground check
   if (poppu.y + poppu.h >= GROUND_Y) {
-    if (!poppu.onGround) poppu.squash = 6;
+    if (!poppu.onGround) {
+      poppu.squash = 7;
+      poppu.stretch = 0;
+      spawn(poppu.x+poppu.w/2, GROUND_Y, 'rgba(255,255,255,0.4)', 4, 2);
+    }
     poppu.y = GROUND_Y - poppu.h;
     poppu.vy = 0;
     poppu.onGround = true;
   } else {
     poppu.onGround = false;
+    poppu.stretch = Math.max(poppu.stretch, -poppu.vy * 0.25);
   }
 
-  // Squash recovery
-  poppu.squash *= 0.85;
-  if (Math.abs(poppu.squash) < 0.3) poppu.squash = 0;
+  // Squash/stretch recovery
+  poppu.squash *= 0.84;
+  poppu.stretch *= 0.9;
+  if (Math.abs(poppu.squash) < 0.25) poppu.squash = 0;
+  if (Math.abs(poppu.stretch) < 0.15) poppu.stretch = 0;
+
+  // Happy timer
+  if (poppuHappyTimer > 0) poppuHappyTimer--;
 
   // Walls
   poppu.x = Math.max(0, Math.min(W - poppu.w, poppu.x));
+
+  // Camera
+  const targetCamX = poppu.x - W/2 + poppu.w/2;
+  cameraX += (targetCamX - cameraX) * 0.08;
 
   // Stars
   level.stars.forEach(s => {
     if (s.collected) return;
     if (rectOverlap(poppu, s)) {
-      s.collected = true;
-      levelScore++;
-      totalScore++;
-      sfxCollect();
+      s.collected = true; levelScore++; totalScore++;
+      sfxCollect(); screenFlash = 0.25;
+      poppuHappyTimer = 20;
       document.getElementById('score').textContent = totalScore;
-      spawn(s.x+s.w/2, s.y+s.h/2, '#FFD700', 18, 5);
+      document.getElementById('score').style.transform = 'scale(1.4)';
+      setTimeout(() => document.getElementById('score').style.transform = 'scale(1)', 150);
+      spawn(s.x+s.w/2, s.y+s.h/2, '#FFD700', 30, 6, 'star');
+      spawn(s.x+s.w/2, s.y+s.h/2, '#FFFFFF', 10, 3);
+      spawn(s.x+s.w/2, s.y+s.h/2, '#FFF9C4', 15, 4);
     }
   });
 
   // Trampolines
-  level.trampolines.forEach(t => {
+  level.trampolines.forEach((t, i) => {
+    trampolineSquash[i] *= 0.85;
     if (rectOverlap(poppu, t) && poppu.vy > 0) {
-      poppu.vy = BOUNCE;
-      poppu.onGround = false;
-      poppu.squash = -10;
+      poppu.vy = BOUNCE; poppu.onGround = false;
+      poppu.squash = -12; poppu.stretch = 6;
+      trampolineSquash[i] = 0.35;
+      screenShakeX = 3; screenShakeY = 2;
       sfxBounce();
-      spawn(poppu.x+poppu.w/2, poppu.y+poppu.h, '#FF8C69', 10, 3);
+      spawn(poppu.x+poppu.w/2, poppu.y+poppu.h, '#FF8C69', 14, 4);
+      spawn(poppu.x+poppu.w/2, poppu.y+poppu.h, '#FFD700', 10, 3);
     }
   });
 
-  // Door check — only opens when all stars collected
+  // Door
   const allCollected = level.stars.every(s => s.collected);
   if (allCollected) {
-    doorGlow = Math.min(1, doorGlow + 0.02);
+    doorGlow = Math.min(1, doorGlow + 0.025);
     if (rectOverlap(poppu, level.door) && levelScore >= level.requiredStars) {
       sfxDoorOpen();
-      spawn(level.door.x+level.door.w/2, level.door.y+level.door.h/2, '#FFD700', 30, 6);
-      spawn(level.door.x+level.door.w/2, level.door.y+level.door.h/2, '#FF69B4', 20, 4);
-
+      spawnConfetti(level.door.x+level.door.w/2, level.door.y, 40);
+      screenFlash = 0.5;
       if (currentLevel < 2) {
-        state = 'levelDone';
         sfxLevelUp();
-        showOverlay(
-          `🌟 Level Complete! 🌟`,
-          `${levelScore}/${level.requiredStars} stars in ${level.name}`,
-          'Next Level →',
-          () => nextLevel()
-        );
+        transitionTarget = 'next'; state = 'transitioning';
+        transitionAlpha = 0;
       } else {
-        state = 'victory';
-        sfxVictory();
-        spawn(poppu.x+poppu.w/2, poppu.y, '#FFD700', 50, 8);
-        spawn(poppu.x+poppu.w/2, poppu.y, '#FF69B4', 30, 5);
-        spawn(poppu.x+poppu.w/2, poppu.y, '#00CED1', 30, 5);
-        showOverlay(
-          `🎉 You Did It! 🎉`,
-          `All ${totalScore} stars collected across 3 worlds!`,
-          'Play Again 🔄',
-          () => restartGame()
-        );
+        state = 'victory'; sfxVictory();
+        spawnConfetti(W/2, H/2, 80);
+        spawn(W/2, H/2, '#FFD700', 60, 10);
+        spawn(W/2, H/2, '#FF69B4', 40, 8);
+        spawn(W/2, H/2, '#00CED1', 40, 8);
+        confettiBurst = 60;
+        showOverlay('🎉 You Did It! 🎉',
+          `All ${totalScore} stars collected across 3 magical worlds! 🌟`,
+          'Play Again 🔄', () => restartGame());
       }
     }
   } else {
     doorGlow = Math.max(0, doorGlow - 0.02);
   }
 
+  // Screen effects
+  screenFlash = Math.max(0, screenFlash - 0.03);
+  screenShakeX *= 0.85; screenShakeY *= 0.85;
+  if (Math.abs(screenShakeX) < 0.1) screenShakeX = 0;
+  if (Math.abs(screenShakeY) < 0.1) screenShakeY = 0;
+  if (confettiBurst > 0) { confettiBurst--; if (confettiBurst % 3 === 0) spawnConfetti(W/2, -10, 5); }
+
   // Update particles
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= p.decay;
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += 0.08;
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.06;
+    if (p.type === 'confetti') { p.rotation += p.rotSpeed; p.vy += 0.03; p.vx *= 0.99; }
     if (p.life <= 0) particles.splice(i, 1);
   }
+
+  // Ambient
+  updateAmbient();
 }
 
 function showOverlay(title, detail, btnText, onBtn) {
@@ -460,27 +671,20 @@ function showOverlay(title, detail, btnText, onBtn) {
 }
 
 function nextLevel() {
-  currentLevel++;
-  state = 'playing';
-  resetLevel();
-  hideOverlay();
+  currentLevel++; state = 'playing'; resetLevel(); hideOverlay();
 }
-
 function restartGame() {
-  currentLevel = 0;
-  totalScore = 0;
-  state = 'playing';
-  resetLevel();
-  hideOverlay();
+  currentLevel = 0; totalScore = 0; state = 'playing'; resetLevel(); hideOverlay();
 }
 
 // ─── Draw ───
-function drawBg(bgKey) {
+function drawBg(bgKey, camX) {
   const img = assets[bgKey];
   if (img && img.complete && img.naturalWidth > 0) {
-    ctx.drawImage(img, 0, 0, W, H);
+    // Parallax layers
+    // Sky layer — fixed
+    ctx.drawImage(img, 0, 0, W, H, 0, 0, W, H);
   } else {
-    // Fallback gradient
     const g = ctx.createLinearGradient(0,0,0,H);
     g.addColorStop(0,'#87CEEB');g.addColorStop(0.7,'#B0E0FF');
     g.addColorStop(0.72,'#4CAF50');g.addColorStop(1,'#388E3C');
@@ -488,29 +692,38 @@ function drawBg(bgKey) {
   }
 }
 
-function drawSprite(key, x, y, w, h, flip, alpha) {
+function drawSprite(key, x, y, w, h, flip, alpha, scaleX, scaleY) {
   const img = assets[key];
   if (!img || !img.complete || img.naturalWidth === 0) return;
   ctx.save();
   if (alpha !== undefined) ctx.globalAlpha = alpha;
-  if (flip) {
-    ctx.translate(x + w, y);
-    ctx.scale(-1, 1);
-    ctx.drawImage(img, 0, 0, w, h);
-  } else {
-    ctx.drawImage(img, x, y, w, h);
-  }
+  const sx = scaleX || 1, sy = scaleY || 1;
+  const cx = x + w/2, cy = y + h/2;
+  ctx.translate(cx, cy);
+  if (flip) ctx.scale(-sx, sy);
+  else ctx.scale(sx, sy);
+  ctx.drawImage(img, -w/2, -h/2, w, h);
   ctx.restore();
 }
 
-function drawParticles() {
+function drawParticles(camX) {
   particles.forEach(p => {
     ctx.save();
     ctx.globalAlpha = p.life;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2);
-    ctx.fill();
+    if (p.type === 'confetti') {
+      ctx.translate(p.x - camX * 0.5, p.y);
+      ctx.rotate(p.rotation);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size/2, -p.size/4, p.size, p.size/2);
+    } else {
+      const px = p.x - camX * 0.5;
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+      ctx.arc(px, p.y, p.size * p.life, 0, Math.PI*2);
+      ctx.fill();
+    }
     ctx.restore();
   });
 }
@@ -518,101 +731,159 @@ function drawParticles() {
 function draw() {
   ctx.clearRect(0, 0, W, H);
 
-  // Background
-  drawBg(level.bg);
+  // Camera shake offset
+  const sx = (Math.random()-0.5) * screenShakeX;
+  const sy = (Math.random()-0.5) * screenShakeY;
 
-  // Door — with glow when all stars collected
-  const doorGlowAlpha = doorGlow * 0.5;
-  if (doorGlowAlpha > 0.01) {
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  // Background (fixed, no parallax for sky)
+  drawBg(level.bg, cameraX);
+
+  // Ambient particles behind everything
+  drawAmbient(cameraX);
+
+  // Door glow
+  if (doorGlow > 0.01) {
     ctx.save();
-    ctx.globalAlpha = doorGlowAlpha;
+    ctx.globalAlpha = doorGlow * 0.55;
     const grd = ctx.createRadialGradient(
-      level.door.x+level.door.w/2, level.door.y+level.door.h/2, 20,
-      level.door.x+level.door.w/2, level.door.y+level.door.h/2, 80
+      level.door.x+level.door.w/2, level.door.y+level.door.h/2, 15,
+      level.door.x+level.door.w/2, level.door.y+level.door.h/2, 90
     );
     grd.addColorStop(0, '#FFD700');
+    grd.addColorStop(0.4, '#FFB300');
     grd.addColorStop(1, 'transparent');
     ctx.fillStyle = grd;
-    ctx.fillRect(level.door.x-60, level.door.y-40, level.door.w+120, level.door.h+80);
+    ctx.fillRect(level.door.x-70, level.door.y-50, level.door.w+140, level.door.h+100);
     ctx.restore();
   }
+
+  // Door sprite
   drawSprite('door', level.door.x, level.door.y, level.door.w, level.door.h, false);
 
   // Door hint
   const allCollected = level.stars.every(s => s.collected);
-  ctx.fillStyle = allCollected ? '#FFD700' : 'rgba(255,255,255,0.5)';
-  ctx.font = 'bold 11px system-ui';
+  ctx.fillStyle = allCollected ? '#FFD700' : 'rgba(255,255,255,0.55)';
+  ctx.font = 'bold 12px system-ui';
   ctx.textAlign = 'center';
-  ctx.fillText(allCollected ? '✨ ENTER ✨' : '🔒', level.door.x+level.door.w/2, level.door.y-6);
+  ctx.fillText(allCollected ? '✨ ENTER ✨' : '🔒', level.door.x+level.door.w/2, level.door.y-8);
+
+  // Star count by door
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = 'bold 14px system-ui';
+  ctx.fillText(`⭐ ${levelScore}/${level.requiredStars}`, level.door.x+level.door.w/2, level.door.y+level.door.h+18);
 
   // Trampolines
-  level.trampolines.forEach(t => {
-    drawSprite('tramp', t.x, t.y, t.w, t.h, false);
+  level.trampolines.forEach((t, i) => {
+    const squash = trampolineSquash[i] || 0;
+    drawSprite('tramp', t.x, t.y, t.w, t.h - squash * 30, false, 1, 1, 1 - squash * 0.3);
   });
 
   // Stars
   level.stars.forEach(s => {
     if (s.collected) return;
-    const bob = Math.sin(Date.now()*0.004 + s.x) * 4;
+    const bob = Math.sin(Date.now()*0.004 + s.x) * 5;
     drawSprite('star', s.x, s.y+bob, s.w, s.h, false);
     // Sparkle glow
     ctx.save();
-    ctx.globalAlpha = 0.35 + Math.sin(Date.now()*0.005)*0.15;
-    const sg = ctx.createRadialGradient(s.x+s.w/2, s.y+s.h/2+bob, 4, s.x+s.w/2, s.y+s.h/2+bob, 28);
+    ctx.globalAlpha = 0.4 + Math.sin(Date.now()*0.005)*0.2;
+    const sg = ctx.createRadialGradient(s.x+s.w/2, s.y+s.h/2+bob, 4, s.x+s.w/2, s.y+s.h/2+bob, 30);
     sg.addColorStop(0, '#FFD700'); sg.addColorStop(1, 'transparent');
     ctx.fillStyle = sg;
-    ctx.fillRect(s.x-20, s.y-20+bob, s.w+40, s.h+40);
+    ctx.fillRect(s.x-24, s.y-24+bob, s.w+48, s.h+48);
     ctx.restore();
   });
 
-  // Star count indicator near door
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = 'bold 13px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText(`⭐ ${levelScore}/${level.requiredStars}`, level.door.x+level.door.w/2, level.door.y+level.door.h+16);
-
   // Poppu character
-  const idleBob = Math.sin(poppu.animTimer * 2.5) * 2.5;
-  const walkBob = Math.abs(poppu.vx) > 0.5 && poppu.onGround ? Math.abs(Math.sin(poppu.animTimer * 8)) * 3 : 0;
-  const poppuY = poppu.y + (poppu.onGround ? (idleBob + walkBob + poppu.squash) : poppu.squash);
-  const poppuScaleX = 1 + (poppu.squash > 0 ? poppu.squash * 0.008 : poppu.squash < 0 ? Math.abs(poppu.squash) * 0.005 : 0);
-  const poppuScaleY = 1 - (poppu.squash > 0 ? poppu.squash * 0.008 : poppu.squash < 0 ? Math.abs(poppu.squash) * 0.005 : 0);
+  const breathPulse = 1 + Math.sin(poppu.breathPhase) * 0.015;
+  const idleBob = Math.sin(poppu.animTimer * 2.5) * 2 * breathPulse;
+  const walkBob = Math.abs(poppu.vx) > 0.5 && poppu.onGround ? Math.abs(Math.sin(poppu.animTimer * 9)) * 3 : 0;
+  const happyBob = poppuHappyTimer > 0 ? Math.abs(Math.sin(gameTime * 0.3)) * 5 : 0;
+  const poppuY = poppu.y + (poppu.onGround ? (idleBob + walkBob + happyBob + poppu.squash*0.6) : poppu.squash*0.6);
+  const stretchY = 1 + (poppu.stretch || 0) * 0.006;
+  const squishX = 1 + (poppu.squash > 0 ? poppu.squash * 0.01 : poppu.squash < 0 ? Math.abs(poppu.squash) * 0.006 : 0);
+  const squishY = 1 - (poppu.squash > 0 ? poppu.squash * 0.01 : poppu.squash < 0 ? Math.abs(poppu.squash) * 0.006 : 0);
 
-  ctx.save();
-  const cx = poppu.x + poppu.w/2, cy = poppuY + poppu.h/2;
-  ctx.translate(cx, cy);
-  ctx.scale(poppu.facing < 0 ? -poppuScaleX : poppuScaleX, poppuScaleY);
-  // Jump shadow
-  if (!poppu.onGround && poppu.vy < -3) {
+  // Shadow
+  if (poppu.onGround || poppu.vy > -3) {
     ctx.save();
-    ctx.globalAlpha = 0.2;
+    const shadowScale = poppu.onGround ? 1 : Math.max(0.3, 1 - Math.abs(poppu.vy) * 0.05);
+    ctx.globalAlpha = 0.15 * shadowScale;
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.ellipse(0, poppu.h/2 + 12, poppu.w*0.35, 6, 0, 0, Math.PI*2);
+    ctx.ellipse(poppu.x + poppu.w/2, GROUND_Y, poppu.w*0.35*shadowScale, 5*shadowScale, 0, 0, Math.PI*2);
     ctx.fill();
     ctx.restore();
   }
-  ctx.drawImage(assets['poppu'], -poppu.w/2, -poppu.h/2, poppu.w, poppu.h);
-  ctx.restore();
+
+  // Jump shadow (in air)
+  if (!poppu.onGround && poppu.vy < -3) {
+    ctx.save();
+    const dist = GROUND_Y - (poppu.y + poppu.h);
+    const shadowAlpha = Math.max(0, 0.18 - dist * 0.0004);
+    ctx.globalAlpha = shadowAlpha;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(poppu.x + poppu.w/2, GROUND_Y, poppu.w*0.3, 3, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw Poppu with squash-stretch
+  drawSprite('poppu', poppu.x - (squishX-1)*poppu.w/2, poppuY - (squishY-1)*poppu.h/2,
+    poppu.w, poppu.h, poppu.facing < 0, 1, squishX, squishY * stretchY * breathPulse);
+
+  // Blink overlay
+  if (blinkTimer < 0.15) {
+    ctx.save();
+    ctx.fillStyle = poppu.facing < 0 ? 
+      (poppu.x < 30 ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0.6)') : 'rgba(0,0,0,0.6)';
+    const eyeX = poppu.x + poppu.w/2 + poppu.facing * 8;
+    const eyeY = poppuY + poppu.h * 0.3;
+    ctx.fillRect(eyeX-6, eyeY-2, 12, blinkTimer < 0.08 ? 4 : 0);
+    ctx.restore();
+  }
 
   // Particles
-  drawParticles();
+  drawParticles(cameraX);
 
-  // Level name label
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  // Level name
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
   ctx.font = 'italic 13px system-ui';
   ctx.textAlign = 'right';
-  ctx.fillText(level.name, W-20, 30);
+  ctx.fillText(level.name, W-20, 32);
+
+  ctx.restore();
+
+  // Screen flash (post-restore, covers everything)
+  if (screenFlash > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = screenFlash * 0.4;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // Transition fade
+  if (state === 'transitioning' && transitionAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = transitionAlpha;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
 }
 
 // ─── Game Loop ───
 function loop() {
-  if (state === 'playing') update();
+  if (state === 'playing' || state === 'transitioning') update();
   draw();
   requestAnimationFrame(loop);
 }
 
-// ─── Start when loaded ───
+// ─── Start ───
 const waitLoad = setInterval(() => {
   if (loaded >= assetDefs.length) {
     clearInterval(waitLoad);
