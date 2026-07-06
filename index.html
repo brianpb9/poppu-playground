@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Poppu World — Interactive Playground</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #87CEEB; font-family: 'Segoe UI', system-ui, sans-serif; }
+canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+#ui { position: fixed; top: 0; left: 0; right: 0; pointer-events: none; padding: 16px 24px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 10; }
+#score-board { background: rgba(255,255,255,0.85); backdrop-filter: blur(8px); border-radius: 20px; padding: 10px 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+#score-board .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+#score-board .value { font-size: 32px; font-weight: 800; color: #333; line-height: 1; }
+#hint { background: rgba(255,255,255,0.85); backdrop-filter: blur(8px); border-radius: 20px; padding: 10px 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); font-size: 14px; color: #555; font-weight: 500; }
+#complete-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 20; align-items: center; justify-content: center; flex-direction: column; }
+#complete-overlay.show { display: flex; }
+#complete-card { background: white; border-radius: 28px; padding: 40px 48px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.15); max-width: 400px; }
+#complete-card h2 { font-size: 28px; color: #333; margin-bottom: 8px; }
+#complete-card .stars { font-size: 24px; margin-bottom: 16px; }
+#complete-card p { color: #666; margin-bottom: 24px; font-size: 16px; }
+#complete-card button { background: #4CAF50; color: white; border: none; padding: 12px 32px; border-radius: 16px; font-size: 16px; font-weight: 600; cursor: pointer; pointer-events: all; transition: transform 0.15s; }
+#complete-card button:hover { transform: scale(1.05); }
+#complete-card button:active { transform: scale(0.95); }
+</style>
+</head>
+<body>
+<div id="ui">
+  <div id="score-board">
+    <div class="label">Stars</div>
+    <div class="value" id="score-display">0</div>
+  </div>
+  <div id="hint">🎮 Arrow keys to move Poppu!</div>
+</div>
+<div id="complete-overlay">
+  <div id="complete-card">
+    <h2>🌟 Yay! 🌟</h2>
+    <div class="stars">⭐⭐⭐</div>
+    <p>You collected <strong id="final-score">0</strong> stars!</p>
+    <button onclick="location.reload()">Play Again</button>
+  </div>
+</div>
+<canvas id="game"></canvas>
+
+<script>
+// ─── Game Engine ───────────────────────────────────
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const WORLD_W = 1280;
+const WORLD_H = 720;
+
+let W, H, scale;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  const sx = W / WORLD_W;
+  const sy = H / WORLD_H;
+  scale = Math.min(sx, sy);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── Assets ────────────────────────────────────────
+const bgImg = new Image();
+bgImg.src = 'assets/bg-playground.png';
+
+const poppuImg = new Image();
+poppuImg.src = 'assets/poppu-sprite.png';
+
+// ─── Audio (Web Audio API) ─────────────────────────
+let audioCtx = null;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playTone(freq, duration, type = 'sine', vol = 0.15) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+// ─── Game State ─────────────────────────────────────
+const POPPU_W = 100;
+const POPPU_H = 120;
+
+let poppu = {
+  x: 200, y: 480,
+  vx: 0, vy: 0,
+  w: POPPU_W, h: POPPU_H,
+  facing: 1,
+  grounded: true,
+  bouncing: false,
+  bounceTimer: 0,
+  walking: false,
+  frame: 0,
+};
+
+let score = 0;
+let stars = [];       // floating collectible stars (spawned)
+let collectedStars = 0; // from the fixed star
+let gameComplete = false;
+
+// Fixed interactive zones (mapped to background positions)
+const TRAMPOLINE = { x: 130, y: 480, w: 180, h: 60 };
+const FIXED_STAR = { x: 580, y: 310, w: 80, h: 80 };
+const EXIT_DOOR  = { x: 1050, y: 380, w: 120, h: 180 };
+
+let fixedStarCollected = false;
+
+// Particle system
+let particles = [];
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 5;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 3,
+      life: 0.6 + Math.random() * 0.6,
+      maxLife: 0.6 + Math.random() * 0.6,
+      color,
+      size: 3 + Math.random() * 5,
+    });
+  }
+}
+
+// ─── Input ─────────────────────────────────────────
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  initAudio();
+  e.preventDefault();
+});
+window.addEventListener('keyup', e => {
+  keys[e.key] = false;
+  e.preventDefault();
+});
+
+// ─── Chipmunk-style Blue Key for Poppu Sprite ───────
+// Pre-process Poppu sprite to remove solid blue background
+let poppuKeyed = null;
+function keyOutBlue(image) {
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = image.width;
+  offCanvas.height = image.height;
+  const offCtx = offCanvas.getContext('2d');
+  offCtx.drawImage(image, 0, 0);
+
+  const imgData = offCtx.getImageData(0, 0, image.width, image.height);
+  const d = imgData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    // Key out light blue: high B, moderate G, low R
+    if (b > 180 && b > r + 30 && b > g && g > 140 && r < 160) {
+      d[i + 3] = 0;
+    }
+    // Key out very light blue/white edge
+    if (b > 200 && g > 190 && r > 160 && (b - r) < 60 && (b - g) < 40) {
+      d[i + 3] = Math.max(0, d[i + 3] - 200);
+    }
+  }
+  offCtx.putImageData(imgData, 0, 0);
+  return offCanvas;
+}
+
+poppuImg.onload = () => {
+  poppuKeyed = keyOutBlue(poppuImg);
+};
+
+// ─── Collision ──────────────────────────────────────
+function rectOverlap(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+// ─── Floating Stars (collectibles) ──────────────────
+function spawnFloatingStar() {
+  const sx = 150 + Math.random() * (WORLD_W - 300);
+  const sy = 100 + Math.random() * 350;
+  stars.push({
+    x: sx, y: sy,
+    r: 16,
+    collected: false,
+    sparkle: Math.random() * Math.PI * 2,
+  });
+}
+// Spawn initial floating stars
+for (let i = 0; i < 5; i++) spawnFloatingStar();
+
+// ─── Update ─────────────────────────────────────────
+const GRAVITY = 0.6;
+const SPEED = 5;
+const JUMP_VEL = -12;
+const FRICTION = 0.85;
+const GROUND_Y = 530;
+
+function update() {
+  if (gameComplete) return;
+
+  // Input
+  let moveX = 0;
+  if (keys['ArrowLeft'] || keys['a']) moveX = -1;
+  if (keys['ArrowRight'] || keys['d']) moveX = 1;
+
+  poppu.walking = moveX !== 0;
+  if (moveX !== 0) poppu.facing = moveX;
+
+  // Movement
+  poppu.vx += moveX * SPEED * 0.3;
+  poppu.vx *= FRICTION;
+  poppu.x += poppu.vx;
+
+  // Jump
+  if ((keys['ArrowUp'] || keys['w'] || keys[' ']) && poppu.grounded) {
+    poppu.vy = JUMP_VEL;
+    poppu.grounded = false;
+    playTone(440, 0.12, 'triangle', 0.08);
+  }
+
+  // Gravity
+  if (!poppu.bouncing) {
+    poppu.vy += GRAVITY;
+  }
+
+  // Bounce state
+  if (poppu.bouncing) {
+    poppu.bounceTimer -= 1/60;
+    if (poppu.bounceTimer <= 0 || poppu.grounded) {
+      poppu.bouncing = false;
+    }
+  }
+
+  poppu.y += poppu.vy;
+
+  // World bounds
+  if (poppu.x < 20) poppu.x = 20;
+  if (poppu.x > WORLD_W - POPPU_W - 20) poppu.x = WORLD_W - POPPU_W - 20;
+  if (poppu.y > GROUND_Y) {
+    poppu.y = GROUND_Y;
+    poppu.vy = 0;
+    poppu.grounded = true;
+    poppu.bouncing = false;
+  }
+  if (poppu.y < 50) poppu.y = 50;
+
+  // ─── Interactive Zones ────────────────────────────
+  // Trampoline bounce
+  if (rectOverlap(poppu, TRAMPOLINE) && poppu.vy > 0 && poppu.grounded) {
+    poppu.vy = -16;
+    poppu.grounded = false;
+    poppu.bouncing = true;
+    poppu.bounceTimer = 0.8;
+    spawnParticles(poppu.x + POPPU_W/2, poppu.y + POPPU_H, '#FFD700', 15);
+    playTone(660, 0.2, 'sine', 0.12);
+    playTone(880, 0.15, 'sine', 0.08);
+  }
+
+  // Fixed star collection
+  if (!fixedStarCollected && rectOverlap(poppu, FIXED_STAR)) {
+    fixedStarCollected = true;
+    score += 5;
+    spawnParticles(FIXED_STAR.x + FIXED_STAR.w/2, FIXED_STAR.y + FIXED_STAR.h/2, '#FFD700', 25);
+    playTone(523, 0.1, 'sine', 0.15);
+    playTone(659, 0.1, 'sine', 0.12);
+    playTone(784, 0.15, 'sine', 0.1);
+    document.getElementById('score-display').textContent = score;
+    document.getElementById('hint').textContent = '⭐ Star collected! Find the door!';
+  }
+
+  // Floating stars collection
+  for (let s of stars) {
+    if (s.collected) continue;
+    const dx = (poppu.x + POPPU_W/2) - s.x;
+    const dy = (poppu.y + POPPU_H/2) - s.y;
+    if (Math.sqrt(dx*dx + dy*dy) < s.r + 30) {
+      s.collected = true;
+      score += 1;
+      spawnParticles(s.x, s.y, '#FFD700', 10);
+      playTone(660, 0.1, 'triangle', 0.1);
+      document.getElementById('score-display').textContent = score;
+    }
+  }
+
+  // Remove collected floating stars & respawn
+  stars = stars.filter(s => !s.collected);
+  if (stars.length < 3) spawnFloatingStar();
+
+  // Exit door
+  if (fixedStarCollected && rectOverlap(poppu, EXIT_DOOR)) {
+    gameComplete = true;
+    spawnParticles(poppu.x + POPPU_W/2, poppu.y + POPPU_H/2, '#4CAF50', 40);
+    playTone(523, 0.15, 'sine', 0.15);
+    setTimeout(() => playTone(659, 0.15, 'sine', 0.15), 150);
+    setTimeout(() => playTone(784, 0.2, 'sine', 0.15), 300);
+    setTimeout(() => playTone(1047, 0.3, 'sine', 0.2), 450);
+
+    document.getElementById('final-score').textContent = score;
+    setTimeout(() => {
+      document.getElementById('complete-overlay').classList.add('show');
+    }, 800);
+  }
+
+  // ─── Particles ────────────────────────────────────
+  for (let p of particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.1;
+    p.life -= 1/60;
+  }
+  particles = particles.filter(p => p.life > 0);
+
+  // ─── Animation frame ──────────────────────────────
+  poppu.frame += 1/60;
+}
+
+// ─── Render ─────────────────────────────────────────
+function drawStar(ctx, x, y, r, alpha = 1) {
+  const spikes = 5;
+  const outerR = r;
+  const innerR = r * 0.4;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#FFD700';
+  ctx.strokeStyle = '#FFA000';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const radius = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / spikes - Math.PI / 2;
+    const sx = x + Math.cos(angle) * radius;
+    const sy = y + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function render() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Clear
+  ctx.fillStyle = '#87CEEB';
+  ctx.fillRect(0, 0, W, H);
+
+  // Center offset
+  const ox = (W - WORLD_W * scale) / 2;
+  const oy = (H - WORLD_H * scale) / 2;
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
+
+  // Background
+  if (bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.drawImage(bgImg, 0, 0, WORLD_W, WORLD_H);
+  } else {
+    // Fallback procedural background
+    const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    grad.addColorStop(0, '#87CEEB');
+    grad.addColorStop(0.6, '#98FB98');
+    grad.addColorStop(1, '#228B22');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    drawCloud(ctx, 200, 80, 1);
+    drawCloud(ctx, 600, 50, 1.2);
+    drawCloud(ctx, 1000, 100, 0.8);
+  }
+
+  // ─── Interactive zone highlights (subtle) ─────────
+  // Trampoline highlight
+  if (!poppu.bouncing) {
+    ctx.fillStyle = 'rgba(255,255,200,0.15)';
+    ctx.fillRect(TRAMPOLINE.x, TRAMPOLINE.y, TRAMPOLINE.w, TRAMPOLINE.h);
+  }
+
+  // Fixed star (if not collected)
+  if (!fixedStarCollected) {
+    const t = performance.now() / 1000;
+    const pulse = 1 + Math.sin(t * 3) * 0.15;
+    const sx = FIXED_STAR.x + FIXED_STAR.w / 2;
+    const sy = FIXED_STAR.y + FIXED_STAR.h / 2;
+    drawStar(ctx, sx, sy, FIXED_STAR.w / 2 * pulse, 0.9);
+
+    // Sparkle rings
+    ctx.strokeStyle = 'rgba(255,215,0,0.3)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(sx, sy, FIXED_STAR.w / 2 * pulse + 8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Exit door highlight (only after star collected)
+  if (fixedStarCollected) {
+    const t = performance.now() / 1000;
+    const pulse = 0.5 + Math.sin(t * 2) * 0.3;
+    ctx.strokeStyle = `rgba(76,175,80,${pulse})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 4]);
+    ctx.strokeRect(EXIT_DOOR.x - 5, EXIT_DOOR.y - 5, EXIT_DOOR.w + 10, EXIT_DOOR.h + 10);
+    ctx.setLineDash([]);
+
+    // Arrow hint
+    ctx.fillStyle = `rgba(76,175,80,${pulse})`;
+    ctx.font = '32px sans-serif';
+    ctx.fillText('➡️', EXIT_DOOR.x - 40, EXIT_DOOR.y + EXIT_DOOR.h / 2);
+  }
+
+  // ─── Floating stars ───────────────────────────────
+  for (let s of stars) {
+    const t = performance.now() / 1000;
+    const pulse = 1 + Math.sin(t * 4 + s.sparkle) * 0.1;
+    drawStar(ctx, s.x, s.y, s.r * pulse, 0.85);
+  }
+
+  // ─── Particles ────────────────────────────────────
+  for (let p of particles) {
+    const alpha = p.life / p.maxLife;
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // ─── Poppu Character ──────────────────────────────
+  const bounceOffset = poppu.bouncing ? Math.sin(poppu.bounceTimer * 12) * 8 : 0;
+  const walkBob = poppu.walking ? Math.sin(poppu.frame * 10) * 3 : 0;
+  const py = poppu.y + bounceOffset + walkBob;
+
+  if (poppuKeyed) {
+    ctx.save();
+    if (poppu.facing < 0) {
+      ctx.translate(poppu.x + POPPU_W, py);
+      ctx.scale(-1, 1);
+      ctx.drawImage(poppuKeyed, 0, 0, POPPU_W, POPPU_H);
+    } else {
+      ctx.drawImage(poppuKeyed, poppu.x, py, POPPU_W, POPPU_H);
+    }
+    ctx.restore();
+  } else if (poppuImg.complete && poppuImg.naturalWidth > 0) {
+    // Fallback: draw with blue background
+    ctx.save();
+    if (poppu.facing < 0) {
+      ctx.translate(poppu.x + POPPU_W, py);
+      ctx.scale(-1, 1);
+      ctx.drawImage(poppuImg, 0, 0, POPPU_W, POPPU_H);
+    } else {
+      ctx.drawImage(poppuImg, poppu.x, py, POPPU_W, POPPU_H);
+    }
+    ctx.restore();
+  } else {
+    // Procedural fallback Poppu
+    drawProceduralPoppu(ctx, poppu.x + POPPU_W/2, py + POPPU_H/2, poppu.facing);
+  }
+
+  ctx.restore();
+}
+
+function drawCloud(ctx, x, y, s) {
+  ctx.beginPath();
+  ctx.arc(x, y, 30 * s, 0, Math.PI * 2);
+  ctx.arc(x + 25 * s, y - 10 * s, 25 * s, 0, Math.PI * 2);
+  ctx.arc(x + 50 * s, y, 30 * s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawProceduralPoppu(ctx, cx, cy, facing) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (facing < 0) ctx.scale(-1, 1);
+
+  // Body (cream)
+  ctx.fillStyle = '#F6EAD6';
+  ctx.beginPath();
+  ctx.ellipse(0, 10, 22, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head (cream)
+  ctx.beginPath();
+  ctx.arc(0, -20, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ears
+  ctx.fillStyle = '#F6EAD6';
+  ctx.beginPath(); ctx.arc(-18, -40, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(18, -40, 10, 0, Math.PI * 2); ctx.fill();
+  // Inner ears (mint)
+  ctx.fillStyle = '#98D8C8';
+  ctx.beginPath(); ctx.arc(-18, -40, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(18, -40, 6, 0, Math.PI * 2); ctx.fill();
+
+  // Hat
+  ctx.fillStyle = '#8B6914';
+  ctx.fillRect(-22, -52, 44, 10);
+  ctx.fillRect(-14, -62, 28, 12);
+
+  // Eyes
+  ctx.fillStyle = '#333';
+  ctx.beginPath(); ctx.arc(-8, -22, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, -22, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(-7, -24, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(9, -24, 1.5, 0, Math.PI * 2); ctx.fill();
+
+  // Cheeks
+  ctx.fillStyle = 'rgba(255,150,150,0.5)';
+  ctx.beginPath(); ctx.arc(-14, -14, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(14, -14, 6, 0, Math.PI * 2); ctx.fill();
+
+  // Nose
+  ctx.fillStyle = '#333';
+  ctx.beginPath(); ctx.arc(0, -18, 2.5, 0, Math.PI * 2); ctx.fill();
+
+  // Mouth
+  ctx.strokeStyle = '#666';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, -16, 8, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.stroke();
+
+  // Backpack
+  ctx.fillStyle = '#4CAF50';
+  ctx.fillRect(-16, -2, 14, 18);
+
+  // Compass
+  ctx.fillStyle = '#FFD700';
+  ctx.beginPath(); ctx.arc(0, -5, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#87CEEB';
+  ctx.beginPath(); ctx.arc(0, -5, 3, 0, Math.PI * 2); ctx.fill();
+
+  // Feet
+  ctx.fillStyle = '#F6EAD6';
+  ctx.beginPath(); ctx.ellipse(-10, 34, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(10, 34, 10, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.restore();
+}
+
+// ─── Game Loop ──────────────────────────────────────
+function gameLoop() {
+  update();
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+// ─── Touch/Mobile Controls ─────────────────────────
+let touchActive = false;
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  initAudio();
+  touchActive = true;
+  const touch = e.touches[0];
+  handleTouchMove(touch);
+});
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (!touchActive) return;
+  const touch = e.touches[0];
+  handleTouchMove(touch);
+});
+canvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  touchActive = false;
+  keys['ArrowLeft'] = false;
+  keys['ArrowRight'] = false;
+  keys['ArrowUp'] = false;
+});
+
+function handleTouchMove(touch) {
+  const rect = canvas.getBoundingClientRect();
+  const tx = (touch.clientX - rect.left) / rect.width * WORLD_W;
+  const ty = (touch.clientY - rect.top) / rect.height * WORLD_H;
+
+  // Drag to move: touch right of Poppu = move right, left = move left
+  const popCenterX = poppu.x + POPPU_W / 2;
+  if (tx > popCenterX + 20) {
+    keys['ArrowRight'] = true;
+    keys['ArrowLeft'] = false;
+  } else if (tx < popCenterX - 20) {
+    keys['ArrowLeft'] = true;
+    keys['ArrowRight'] = false;
+  } else {
+    keys['ArrowLeft'] = false;
+    keys['ArrowRight'] = false;
+  }
+
+  // Tap above Poppu = jump
+  if (ty < poppu.y - 30) {
+    keys['ArrowUp'] = true;
+  } else {
+    keys['ArrowUp'] = false;
+  }
+}
+
+// ─── Start ──────────────────────────────────────────
+bgImg.onload = () => { /* ready */ };
+gameLoop();
+</script>
+</body>
+</html>
