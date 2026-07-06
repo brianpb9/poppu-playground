@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poppu World — Interactive Playground</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+  }
+  #game-wrapper {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(100,200,255,0.3);
+  }
+  canvas { display: block; }
+  #hud {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #hud .star-icon { font-size: 26px; }
+  #message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 36px;
+    font-weight: bold;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    pointer-events: none;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  #message.show { opacity: 1; }
+  #instructions {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.7);
+    font-size: 13px;
+    pointer-events: none;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="game"></canvas>
+  <div id="hud">⭐ <span id="score">0</span></div>
+  <div id="message"></div>
+  <div id="instructions">Arrow keys to move · Collect stars · Bounce on trampoline · Reach the door!</div>
+</div>
+
+<script>
+// ─── Canvas Setup ───
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 960, H = 600;
+canvas.width = W;
+canvas.height = H;
+
+// ─── Assets ───
+const assets = {};
+const assetList = [
+  { key: 'poppu',  src: 'assets/poppu-rgba.png' },
+  { key: 'star',   src: 'assets/star-rgba.png' },
+  { key: 'tramp',  src: 'assets/trampoline-rgba.png' },
+  { key: 'door',   src: 'assets/door-rgba.png' },
+];
+
+let assetsLoaded = 0;
+assetList.forEach(({ key, src }) => {
+  const img = new Image();
+  img.onload = () => { assetsLoaded++; };
+  img.src = src;
+  assets[key] = img;
+});
+
+// ─── Game State ───
+const GROUND_Y = 480; // where grass starts
+let poppu = { x: 100, y: GROUND_Y - 80, w: 70, h: 70, vx: 0, vy: 0, onGround: true, facing: 1 };
+let score = 0;
+let gameWon = false;
+
+// Star
+let star = { x: 400, y: GROUND_Y - 120, w: 40, h: 40, collected: false, sparkTimer: 0 };
+// Trampoline
+let trampoline = { x: 550, y: GROUND_Y - 80, w: 100, h: 55, bouncePower: -16 };
+// Door
+let door = { x: 800, y: GROUND_Y - 130, w: 70, h: 100 };
+
+// Clouds
+const clouds = [];
+for (let i = 0; i < 6; i++) {
+  clouds.push({ x: Math.random() * W, y: 30 + Math.random() * 100, w: 80 + Math.random() * 120, speed: 0.2 + Math.random() * 0.5 });
+}
+
+// Particles
+const particles = [];
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 6,
+      vy: (Math.random() - 0.5) * 6 - 3,
+      life: 1,
+      decay: 0.02 + Math.random() * 0.04,
+      color,
+      size: 3 + Math.random() * 5,
+    });
+  }
+}
+
+// ─── Input ───
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; e.preventDefault(); });
+window.addEventListener('keyup',   e => { keys[e.key] = false; e.preventDefault(); });
+
+// ─── Collision ───
+function rectCollide(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// ─── Update ───
+function update() {
+  if (gameWon) return;
+
+  // Movement
+  const speed = 5;
+  if (keys['ArrowLeft'] || keys['a'])  { poppu.vx = -speed; poppu.facing = -1; }
+  else if (keys['ArrowRight'] || keys['d']) { poppu.vx = speed; poppu.facing = 1; }
+  else poppu.vx *= 0.8;
+
+  // Gravity
+  poppu.vy += 0.7;
+  poppu.x += poppu.vx;
+  poppu.y += poppu.vy;
+
+  // Ground
+  if (poppu.y + poppu.h >= GROUND_Y) {
+    poppu.y = GROUND_Y - poppu.h;
+    poppu.vy = 0;
+    poppu.onGround = true;
+  } else {
+    poppu.onGround = false;
+  }
+
+  // Walls
+  if (poppu.x < 0) poppu.x = 0;
+  if (poppu.x + poppu.w > W) poppu.x = W - poppu.w;
+
+  // Jump
+  if ((keys['ArrowUp'] || keys['w'] || keys[' ']) && poppu.onGround) {
+    poppu.vy = -13;
+    poppu.onGround = false;
+  }
+
+  // Star collection
+  if (!star.collected && rectCollide(poppu, star)) {
+    star.collected = true;
+    score++;
+    document.getElementById('score').textContent = score;
+    spawnParticles(star.x + star.w/2, star.y + star.h/2, '#FFD700', 20);
+    // Respawn star
+    setTimeout(() => {
+      star.x = 50 + Math.random() * (W - 150);
+      star.y = GROUND_Y - 200 - Math.random() * 150;
+      star.collected = false;
+    }, 1500);
+  }
+
+  // Trampoline bounce
+  if (rectCollide(poppu, trampoline) && poppu.vy > 0) {
+    poppu.vy = trampoline.bouncePower;
+    poppu.onGround = false;
+    spawnParticles(poppu.x + poppu.w/2, poppu.y + poppu.h, '#FF6B6B', 8);
+  }
+
+  // Door exit
+  if (rectCollide(poppu, door)) {
+    gameWon = true;
+    const msg = document.getElementById('message');
+    msg.textContent = score >= 3 ? `🎉 You Win! ${score} stars collected! 🌟` : `🚪 You reached the door! Collect more stars next time! ⭐`;
+    msg.classList.add('show');
+    spawnParticles(door.x + door.w/2, door.y + door.h/2, '#FFD700', 40);
+  }
+
+  // Update clouds
+  clouds.forEach(c => { c.x += c.speed; if (c.x > W + 200) c.x = -200; });
+
+  // Update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= p.decay;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.1;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// ─── Draw ───
+function drawBackground() {
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  sky.addColorStop(0, '#87CEEB');
+  sky.addColorStop(0.6, '#B0E0FF');
+  sky.addColorStop(1, '#D4F0FF');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, GROUND_Y);
+
+  // Clouds
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  clouds.forEach(c => {
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.w * 0.3, 0, Math.PI * 2);
+    ctx.arc(c.x + c.w * 0.25, c.y - 15, c.w * 0.25, 0, Math.PI * 2);
+    ctx.arc(c.x + c.w * 0.5, c.y, c.w * 0.28, 0, Math.PI * 2);
+    ctx.arc(c.x + c.w * 0.3, c.y + 10, c.w * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Sun
+  ctx.fillStyle = '#FFF9C4';
+  ctx.beginPath();
+  ctx.arc(850, 80, 45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,249,196,0.3)';
+  ctx.beginPath();
+  ctx.arc(850, 80, 65, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grass
+  const grass = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+  grass.addColorStop(0, '#4CAF50');
+  grass.addColorStop(0.3, '#66BB6A');
+  grass.addColorStop(1, '#388E3C');
+  ctx.fillStyle = grass;
+  ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+  // Grass blades
+  ctx.strokeStyle = '#43A047';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < W; x += 12) {
+    const h = 8 + Math.sin(x * 0.3) * 4;
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y);
+    ctx.quadraticCurveTo(x + 4, GROUND_Y - h, x + 6, GROUND_Y - h + 2);
+    ctx.stroke();
+  }
+
+  // Ground line
+  ctx.strokeStyle = '#388E3C';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(W, GROUND_Y);
+  ctx.stroke();
+}
+
+function drawGameObject(img, x, y, w, h, flipX) {
+  if (!img || !img.complete) return;
+  ctx.save();
+  if (flipX) {
+    ctx.translate(x + w, y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, w, h);
+  } else {
+    ctx.drawImage(img, x, y, w, h);
+  }
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.fillStyle = p.color.replace(')', `,${p.life})`).replace('rgb', 'rgba');
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+
+  // Door
+  drawGameObject(assets.door, door.x, door.y, door.w, door.h);
+  // "EXIT" label
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = 'bold 14px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXIT', door.x + door.w/2, door.y - 8);
+
+  // Trampoline
+  drawGameObject(assets.tramp, trampoline.x, trampoline.y, trampoline.w, trampoline.h);
+
+  // Star
+  if (!star.collected) {
+    const bob = Math.sin(Date.now() * 0.004) * 5;
+    drawGameObject(assets.star, star.x, star.y + bob, star.w, star.h);
+    // Sparkle
+    ctx.fillStyle = 'rgba(255,215,0,0.5)';
+    ctx.beginPath();
+    ctx.arc(star.x + star.w/2, star.y + star.h/2 + bob, star.w * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Poppu
+  drawGameObject(assets.poppu, poppu.x, poppu.y, poppu.w, poppu.h, poppu.facing < 0);
+
+  // Particles
+  drawParticles();
+
+  // If game won — overlay
+  if (gameWon) {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+// ─── Game Loop ───
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Start when all assets loaded
+const checkStart = setInterval(() => {
+  if (assetsLoaded >= assetList.length) {
+    clearInterval(checkStart);
+    loop();
+  }
+}, 100);
+</script>
+</body>
+</html>
