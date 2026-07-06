@@ -51,6 +51,24 @@
     transition: opacity 0.5s;
   }
   #message.show { opacity: 1; }
+  #start-screen {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    cursor: pointer;
+    z-index: 10;
+    transition: opacity 0.5s;
+  }
+  #start-screen.hidden { opacity: 0; pointer-events: none; }
+  #start-screen h1 { font-size: 42px; text-shadow: 0 4px 16px rgba(0,0,0,0.5); margin-bottom: 8px; }
+  #start-screen p { font-size: 18px; opacity: 0.85; }
+  #start-screen .hint { margin-top: 24px; font-size: 14px; opacity: 0.6; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:0.6} 50%{opacity:1} }
   #instructions {
     position: absolute;
     bottom: 16px;
@@ -66,6 +84,11 @@
 <body>
 <div id="game-wrapper">
   <canvas id="game"></canvas>
+  <div id="start-screen">
+    <h1>🌟 Poppu's Playground 🌟</h1>
+    <p>Explore, collect stars, and find the exit!</p>
+    <span class="hint">Click or press any key to start</span>
+  </div>
   <div id="hud">⭐ <span id="score">0</span></div>
   <div id="message"></div>
   <div id="instructions">Arrow keys to move · Collect stars · Bounce on trampoline · Reach the door!</div>
@@ -96,11 +119,30 @@ assetList.forEach(({ key, src }) => {
   assets[key] = img;
 });
 
+// ─── Audio ───
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+function playTone(freq, duration, type='sine', vol=0.15) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + duration);
+}
+function sfxCollect() { playTone(880,0.1,'sine'); setTimeout(()=>playTone(1100,0.15,'sine'),100); }
+function sfxBounce()  { playTone(220,0.15,'triangle'); playTone(330,0.1,'triangle',0.1); }
+function sfxWin()     { playTone(523,0.2); setTimeout(()=>playTone(659,0.2),200); setTimeout(()=>playTone(784,0.3),400); }
+
 // ─── Game State ───
 const GROUND_Y = 480; // where grass starts
 let poppu = { x: 100, y: GROUND_Y - 80, w: 70, h: 70, vx: 0, vy: 0, onGround: true, facing: 1 };
 let score = 0;
 let gameWon = false;
+let gameStarted = false;
 
 // Star
 let star = { x: 400, y: GROUND_Y - 120, w: 40, h: 40, collected: false, sparkTimer: 0 };
@@ -144,7 +186,7 @@ function rectCollide(a, b) {
 
 // ─── Update ───
 function update() {
-  if (gameWon) return;
+  if (!gameStarted || gameWon) return;
 
   // Movement
   const speed = 5;
@@ -180,6 +222,7 @@ function update() {
   if (!star.collected && rectCollide(poppu, star)) {
     star.collected = true;
     score++;
+    sfxCollect();
     document.getElementById('score').textContent = score;
     spawnParticles(star.x + star.w/2, star.y + star.h/2, '#FFD700', 20);
     // Respawn star
@@ -194,12 +237,14 @@ function update() {
   if (rectCollide(poppu, trampoline) && poppu.vy > 0) {
     poppu.vy = trampoline.bouncePower;
     poppu.onGround = false;
+    sfxBounce();
     spawnParticles(poppu.x + poppu.w/2, poppu.y + poppu.h, '#FF6B6B', 8);
   }
 
   // Door exit
   if (rectCollide(poppu, door)) {
     gameWon = true;
+    sfxWin();
     const msg = document.getElementById('message');
     msg.textContent = score >= 3 ? `🎉 You Win! ${score} stars collected! 🌟` : `🚪 You reached the door! Collect more stars next time! ⭐`;
     msg.classList.add('show');
@@ -342,10 +387,20 @@ function draw() {
 
 // ─── Game Loop ───
 function loop() {
-  update();
+  if (gameStarted) update();
   draw();
   requestAnimationFrame(loop);
 }
+
+// ─── Start Screen ───
+function startGame() {
+  if (gameStarted) return;
+  gameStarted = true;
+  initAudio();
+  document.getElementById('start-screen').classList.add('hidden');
+}
+document.getElementById('start-screen').addEventListener('click', startGame);
+window.addEventListener('keydown', e => { startGame(); });
 
 // Start when all assets loaded
 const checkStart = setInterval(() => {
