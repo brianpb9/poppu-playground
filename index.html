@@ -98,15 +98,15 @@
 // ─── Canvas Setup ───
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const W = 960, H = 600;
+const W = 960, H = 540;
 canvas.width = W;
 canvas.height = H;
 
 // ─── Assets ───
 const assets = {};
 const assetList = [
-  { key: 'bg',     src: 'assets/playground-scene.webp' },
-  { key: 'poppu',  src: 'assets/poppu-rgba.png' },
+  { key: 'bg',     src: 'assets/playground-scene-v2.webp' },
+  { key: 'poppu',  src: 'assets/poppu-new-rgba.png' },
   { key: 'star',   src: 'assets/star-rgba.png' },
   { key: 'tramp',  src: 'assets/trampoline-rgba.png' },
   { key: 'door',   src: 'assets/door-rgba.png' },
@@ -139,18 +139,18 @@ function sfxBounce()  { playTone(220,0.15,'triangle'); playTone(330,0.1,'triangl
 function sfxWin()     { playTone(523,0.2); setTimeout(()=>playTone(659,0.2),200); setTimeout(()=>playTone(784,0.3),400); }
 
 // ─── Game State ───
-const GROUND_Y = 480; // where grass starts
-let poppu = { x: 100, y: GROUND_Y - 80, w: 70, h: 70, vx: 0, vy: 0, onGround: true, facing: 1 };
+const GROUND_Y = 440; // where grass starts
+let poppu = { x: 100, y: GROUND_Y - 90, w: 80, h: 80, vx: 0, vy: 0, onGround: true, facing: 1, idleTimer: 0 };
 let score = 0;
 let gameWon = false;
 let gameStarted = false;
 
 // Star
-let star = { x: 400, y: GROUND_Y - 120, w: 40, h: 40, collected: false, sparkTimer: 0 };
+let star = { x: 400, y: GROUND_Y - 130, w: 45, h: 45, collected: false, sparkTimer: 0 };
 // Trampoline
-let trampoline = { x: 550, y: GROUND_Y - 80, w: 100, h: 55, bouncePower: -16 };
+let trampoline = { x: 550, y: GROUND_Y - 85, w: 120, h: 60, bouncePower: -17 };
 // Door
-let door = { x: 800, y: GROUND_Y - 130, w: 70, h: 100 };
+let door = { x: 800, y: GROUND_Y - 140, w: 80, h: 110 };
 
 // Particles
 const particles = [];
@@ -182,6 +182,9 @@ function rectCollide(a, b) {
 // ─── Update ───
 function update() {
   if (!gameStarted || gameWon) return;
+
+  // Idle animation timer
+  poppu.idleTimer += 0.05;
 
   // Movement
   const speed = 5;
@@ -321,8 +324,10 @@ function draw() {
     ctx.fill();
   }
 
-  // Poppu
-  drawGameObject(assets.poppu, poppu.x, poppu.y, poppu.w, poppu.h, poppu.facing < 0);
+  // Poppu with idle bounce
+  const idleBounce = Math.sin(poppu.idleTimer * 2) * 3;
+  const poppuY = poppu.y + (poppu.onGround ? idleBounce : 0);
+  drawGameObject(assets.poppu, poppu.x, poppuY, poppu.w, poppu.h, poppu.facing < 0);
 
   // Particles
   drawParticles();
